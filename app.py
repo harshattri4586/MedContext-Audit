@@ -164,6 +164,11 @@ def check_record(record):
         matcher = difflib.SequenceMatcher(None, original, corrupted, autojunk=False)
         if all(tag in ("equal", "insert") for tag, *_ in matcher.get_opcodes()):
             flags.append("Evidence Removal: no words were removed.")
+    if record["corruption_type"] == "Uncertainty":
+        unsure = {"may", "might", "unclear", "possibly", "uncertain", "could", "suggests"}
+        words = set(re.findall(r"\w+", text))
+        if not unsure & words:
+            flags.append("Uncertainty: no unsure words found.")
     return flags
 
 
