@@ -1,9 +1,22 @@
 {% extends "layout.html" %}
 {% block content %}
 <h1>Records</h1>
+<p>
+    <a href="/">All</a> |
+    <a href="/?status=pending">Pending</a> |
+    <a href="/?status=pass">Pass</a> |
+    <a href="/?status=needs_fix">Needs fix</a>
+</p>
 {% if records %}
 <table class="table">
-    <thead><tr><th>#</th><th>Question</th><th>Type</th><th>Status</th></tr></thead>
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Question</th>
+            <th>Type</th>
+            <th>Status</th>
+        </tr>
+    </thead>
     <tbody>
         {% for r in records %}
         <tr>

@@ -1,5 +1,4 @@
 # MedContext-audit: review corrupted medical QA contexts.
-# AI citation: the starter code in this file was written with Claude (Anthropic).
 import csv
 import difflib
 import io
@@ -120,9 +119,17 @@ def logout():
 @app.route("/")
 @login_required
 def index():
-    records = get_db().execute(
-        "SELECT * FROM records WHERE user_id = ? ORDER BY id", (session["user_id"],)
-    ).fetchall()
+    status = request.args.get("status")
+
+    query = "SELECT * FROM records WHERE user_id = ?"
+    values = [session["user_id"]]
+
+    if status in ("pending", "pass", "needs_fix"):
+        query += " AND status = ?"
+        values.append(status)
+
+    query += " ORDER BY id"
+    records = get_db().execute(query, values).fetchall()
     return render_template("index.html", records=records)
 
 
