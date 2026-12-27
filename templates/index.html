@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>Records</h1>
+{% if records %}
+<table class="table">
+    <thead><tr><th>#</th><th>Question</th><th>Type</th><th>Status</th></tr></thead>
+    <tbody>
+        {% for r in records %}
+        <tr>
+            <td>{{ loop.index }}</td>
+            <td>{{ r.question }}</td>
+            <td>{{ r.corruption_type }}</td>
+            <td>{{ r.status }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<p>No records yet. <a href="{{ url_for('upload') }}">Upload a CSV file</a>.</p>
+{% endif %}
+{% endblock %}
