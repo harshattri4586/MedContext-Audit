@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1 class="h4">{{ record.question }}</h1>
+<p><strong>Answer:</strong> {{ record.answer }} | <strong>Type:</strong> {{ record.corruption_type }}</p>
+<div class="row">
+    {% for title, parts in [("Original context", left), ("Corrupted context", right)] %}
+    <div class="col-md-6">
+        <h2 class="h5">{{ title }}</h2>
+        <p class="border rounded p-3">
+            {% for text, changed in parts %}
+                {% if changed %}<mark>{{ text }}</mark>{% else %}{{ text }}{% endif %}
+            {% else %}
+                <em>(empty)</em>
+            {% endfor %}
+        </p>
+    </div>
+    {% endfor %}
+</div>
+<form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <textarea class="form-control mb-2" name="note" placeholder="Note (optional)">{{ record.note }}</textarea>
+    <button class="btn btn-success" name="status" value="pass">Pass</button>
+    <button class="btn btn-warning" name="status" value="needs_fix">Needs fix</button>
+</form>
+{% endblock %}

@@ -1,14 +1,14 @@
 # MedContext-audit: review corrupted medical QA contexts.
-
+# AI citation: the starter code in this file was written with Claude (Anthropic).
 import csv
+import difflib
 import io
 import os
 import secrets
 import sqlite3
 from functools import wraps
 
-from flask import (
-    Flask, abort, flash, g, redirect, render_template, request, session, url_for)
+from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -25,7 +25,7 @@ app = Flask(__name__)
 # A new random key on each start logs everyone out, which is fine for local use
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config["DATABASE"] = os.path.join(BASE, "audit.db")
-app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  
+app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # 2 MB upload limit
 
 
 def get_db():
@@ -123,6 +123,46 @@ def index():
         "SELECT * FROM records WHERE user_id = ? ORDER BY id", (session["user_id"],)
     ).fetchall()
     return render_template("index.html", records=records)
+
+
+def highlight(original, corrupted):
+    """Split both texts into words and mark the parts that differ."""
+    a, b = original.split(), corrupted.split()
+    left, right = [], []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        changed = tag != "equal"
+        if i2 > i1:
+            left.append((" ".join(a[i1:i2]), changed))
+        if j2 > j1:
+            right.append((" ".join(b[j1:j2]), changed))
+    return left, right
+
+
+@app.route("/review/<int:record_id>", methods=["GET", "POST"])
+@login_required
+def review(record_id):
+    db = get_db()
+    # Filtering by user_id stops one user from opening another user's record
+    record = db.execute("SELECT * FROM records WHERE id = ? AND user_id = ?",
+                        (record_id, session["user_id"])).fetchone()
+    if record is None:
+        abort(404)
+    if request.method == "POST":
+        status = request.form.get("status")
+        if status not in ("pass", "needs_fix"):
+            abort(400)
+        db.execute("UPDATE records SET status = ?, note = ? WHERE id = ?",
+                   (status, request.form.get("note", "").strip(), record_id))
+        db.commit()
+        following = db.execute(
+            "SELECT id FROM records WHERE user_id = ? AND status = 'pending' AND id > ?"
+            " ORDER BY id LIMIT 1", (session["user_id"], record_id)).fetchone()
+        if following:
+            return redirect(url_for("review", record_id=following["id"]))
+        flash("Saved. No pending records after this one.")
+        return redirect(url_for("index"))
+    left, right = highlight(record["original_context"], record["corrupted_context"])
+    return render_template("review.html", record=record, left=left, right=right)
 
 
 def parse_csv(data):

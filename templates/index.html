@@ -8,7 +8,7 @@
         {% for r in records %}
         <tr>
             <td>{{ loop.index }}</td>
-            <td>{{ r.question }}</td>
+            <td><a href="{{ url_for('review', record_id=r.id) }}">{{ r.question }}</a></td>
             <td>{{ r.corruption_type }}</td>
             <td>{{ r.status }}</td>
         </tr>
