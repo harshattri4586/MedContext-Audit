@@ -1,0 +1,16 @@
+{% extends "layout.html" %}
+{% block content %}
+<h1>Dashboard</h1>
+<table class="table">
+    <thead><tr><th>Type</th><th>Total</th><th>Pending</th><th>Pass</th><th>Needs fix</th><th>Flagged</th></tr></thead>
+    <tbody>
+        {% for type, row in summary.items() %}
+        <tr>
+            <td>{{ type }}</td><td>{{ row["total"] }}</td><td>{{ row["pending"] }}</td>
+            <td>{{ row["pass"] }}</td><td>{{ row["needs_fix"] }}</td><td>{{ row["flagged"] }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<a class="btn btn-primary" href="{{ url_for('export') }}">Export CSV</a>
+{% endblock %}

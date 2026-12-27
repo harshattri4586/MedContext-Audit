@@ -2,6 +2,9 @@
 {% block content %}
 <h1 class="h4">{{ record.question }}</h1>
 <p><strong>Answer:</strong> {{ record.answer }} | <strong>Type:</strong> {{ record.corruption_type }}</p>
+{% for flag in flags %}
+<div class="alert alert-warning">{{ flag }}</div>
+{% endfor %}
 <div class="row">
     {% for title, parts in [("Original context", left), ("Corrupted context", right)] %}
     <div class="col-md-6">

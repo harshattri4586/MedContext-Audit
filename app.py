@@ -4,11 +4,12 @@ import csv
 import difflib
 import io
 import os
+import re
 import secrets
 import sqlite3
 from functools import wraps
 
-from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -138,6 +139,62 @@ def highlight(original, corrupted):
     return left, right
 
 
+def check_record(record):
+    """Return a list of warnings. These are hints for a human, not verdicts."""
+    original = record["original_context"].lower().split()
+    corrupted = record["corrupted_context"].lower().split()
+    text = " ".join(corrupted)
+    answer = " ".join(record["answer"].lower().split())
+    flags = []
+    if original == corrupted:
+        flags.append("Corrupted context is the same as the original.")
+    # A bare yes/no/maybe appears in normal sentences, so only search for longer answers
+    leaked = answer not in ("yes", "no", "maybe") and re.search(
+        r"(?<!\w)" + re.escape(answer) + r"(?!\w)", text)
+    if "the answer is" in text or leaked:
+        flags.append("Corrupted context may state the answer directly.")
+    if record["corruption_type"] == "Evidence Removal" and original != corrupted:
+        matcher = difflib.SequenceMatcher(None, original, corrupted, autojunk=False)
+        if all(tag in ("equal", "insert") for tag, *_ in matcher.get_opcodes()):
+            flags.append("Evidence Removal: no words were removed.")
+    return flags
+
+
+@app.route("/dashboard")
+@login_required
+def dashboard():
+    records = get_db().execute("SELECT * FROM records WHERE user_id = ?",
+                               (session["user_id"],)).fetchall()
+    summary = {t: {"total": 0, "pending": 0, "pass": 0, "needs_fix": 0, "flagged": 0} for t in TYPES}
+    for record in records:
+        row = summary[record["corruption_type"]]
+        row["total"] += 1
+        row[record["status"]] += 1
+        row["flagged"] += bool(check_record(record))
+    return render_template("dashboard.html", summary=summary)
+
+
+def safe_cell(value):
+    """Stop spreadsheet programs from running a cell as a formula."""
+    return "'" + value if value.startswith(("=", "+", "-", "@")) else value
+
+
+@app.route("/export")
+@login_required
+def export():
+    records = get_db().execute("SELECT * FROM records WHERE user_id = ? ORDER BY id",
+                               (session["user_id"],)).fetchall()
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(COLUMNS + ["status", "note", "flags"])
+    for record in records:
+        values = [record[c] for c in COLUMNS + ["status", "note"]]
+        values.append("; ".join(check_record(record)))
+        writer.writerow([safe_cell(v) for v in values])
+    return Response(output.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=audit_results.csv"})
+
+
 @app.route("/review/<int:record_id>", methods=["GET", "POST"])
 @login_required
 def review(record_id):
@@ -162,7 +219,8 @@ def review(record_id):
         flash("Saved. No pending records after this one.")
         return redirect(url_for("index"))
     left, right = highlight(record["original_context"], record["corrupted_context"])
-    return render_template("review.html", record=record, left=left, right=right)
+    return render_template("review.html", record=record, left=left, right=right,
+                           flags=check_record(record))
 
 
 def parse_csv(data):
