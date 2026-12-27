@@ -1,0 +1,4 @@
+question,answer,original_context,corrupted_context,corruption_type
+Does drug A lower blood pressure in adults?,yes,"In this made-up trial, drug A lowered blood pressure in adults.","In this made-up trial, drug A lowered blood pressure in children.",Population Mismatch
+Does exercise B improve sleep?,yes,"In this made-up study, exercise B improved sleep.","In this made-up study, diet C improved sleep.",Intervention Mismatch
+Does supplement D reduce fatigue?,no,"In this made-up trial, supplement D did not reduce fatigue.","In this made-up trial, participants took supplement D for eight weeks.",Evidence Removal
